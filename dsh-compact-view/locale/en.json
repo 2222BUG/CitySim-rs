@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Compaction view",
+    "description": "Session view with live context occupancy and one-click compaction of older history."
+  }
+}

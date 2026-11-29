@@ -42,6 +42,10 @@ GPT-6）——便于质量记录与冲突排查；泛称（"某 AI"“大模型"
 - 引用条文编号与文件行号支撑每个判断；材料未覆盖的点标"未见证据"。
 - 回传渠道：issue 或直接交维护者转贴；裁决原文归档 `docs/architecture/review/archive/`。
 
+## 6. 原件入仓（2026-11-29 追加，维护者要求）
+
+**每轮评审/投票/审计的原文件必须入仓** `docs/architecture/review/archive/`，不得只处理内容不保存原件。详见 [REVIEW-ARCHIVING.md](REVIEW-ARCHIVING.md)。操作清单：收到原件→立即 Copy-Item 入 archive/→重命名（含主题/票数/日期）→git add→更新 README.md 索引→随下个 commit 推送。
+
 ## 5. 分享文案标准版式（2026-11-20 追加，维护者要求）
 
 以后每份分享文案（投票邀请/审计邀请/评审邀请）**都按此版式**，可直接整段复制群发：
