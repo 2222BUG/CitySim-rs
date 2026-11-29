@@ -17,3 +17,7 @@ _zip_stage*/
 
 # Rust 构建产物（Spike crates）
 target/
+
+# DSH internal
+.dsh-tmp/
+dsh-compact-view/
