@@ -27,7 +27,7 @@ const LAT_MM_PER_DEG: i64 = 110_574_000;
 /// 用整数：km_h * 10_000 / 72 = km_h * 1250 / 9 ≈ km_h * 138.89 / 10
 /// 直接用 km_h * 277_778 / 1000 / 20 = km_h * 277_778 / 20_000 = km_h * 13.889
 /// 简化：km_h * 13_889 / 1000 ≈ 整数（四舍五入）
-fn speed_mm_per_tick(km_h: u32) -> u64 {
+pub fn speed_mm_per_tick(km_h: u32) -> u64 {
     // mm/tick = km_h * 1_000_000 / 3600 / 20 = km_h * 250 / 18 = km_h * 125 / 9
     // 整数四舍五入：(km_h * 125 + 4) / 9
     let v = (u64::from(km_h) * 125 + 4) / 9;
@@ -35,7 +35,7 @@ fn speed_mm_per_tick(km_h: u32) -> u64 {
 }
 
 /// 各 highway 等级默认限速（km/h）
-fn default_speed_kmh(highway: &str) -> u32 {
+pub fn default_speed_kmh(highway: &str) -> u32 {
     match highway {
         "motorway" | "motorway_link" => 100,
         "trunk" | "trunk_link" => 80,
