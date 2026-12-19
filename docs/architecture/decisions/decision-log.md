@@ -646,6 +646,8 @@ MiniMax/豆包逐点复算与归档数值全部吻合（证据忠实性双确认
 | 2026-12-19 | **Stage 4 net-import 测试全部完成（24 测试全绿）**：T0 准入 5/5；T1 投影 3/3；T2 全链路 4/4；T3 集成 4/4；T4 黄金 4/4（digest=0xca5e593ff5432335/0x01e4602ec55d300a）；T5 性能 4/4（新加坡 287 万节点 import<2s）。ADR-NEW-27 验证测试完成，待决=T6 基准报告/真实 fixture 入仓/sim-engine 对接/CLI 完善。 |
 | 2026-12-19 | **路网导入选型四家评审裁决落盘（ADR-NEW-27）**：四家独立 AI（DeepSeek-V3.2/MiMo/qwen4-max/MiniMax-M3.1-Flash）4:0 有条件采纳方案 D（osmpbf + 自建确定性 OSM→CSR 转换器）；osmnxr-core 仅限非权威离线分析层（2:2 取代码级证据方）；wayfarer 淘汰（MSRV 1.95 超线）；打分矩阵须修正（MiniMax 复算 D=4.55>E=4.45）；前置阻塞 V1=导入口径 ADR（坐标系/代价单位/量化规则/ID 映射）→ADR-NEW-27-OSM导入与确定性转换口径.md（Proposed）；事实勘误 12 项；VERDICT-NETIMPORT-4WAY.md 入仓 |
 | 2026-11-23 | **主循环集成 I1+I2**：integration-design.md tick 顺序契约先行；crates/sim-engine（权威）run_tick 八步+三确定性测试；发现并修复真 bug=due_commands 纯查询无应用游标致命令重复生效（applied_command_ids 去重）；注册 CI 双矩阵/authority list/dep fail-closed |
+| 2026-12-20 | **Stage 4 T6 基准报告完成**：net-import 分相 API（parse_pbf/convert_parsed/network_digest，import_pbf 行为不变）+ AssetMetadata.asset_sha256；50 万节点级基准（新加坡 287 万节点，release 单线程）：解析 1.483s / 转换 4.122s（含 digest 0.644s，净 3.478s）/ 内存保留态 625,934,045B+中间态估算 206,313,128B（OS 峰值 ≈1.40GiB）/ digest asset_sha256=52b7cc56…f9228d；报告 docs/benchmarks/net-import-t6-BENCHMARK.md；小网络黄金 digest=e03d8685…bea8d（t6_asset_digest_golden 钉扎） |
+| 2026-12-20 | **测试可见性修复+clippy 清零**：fixture 相对路径在 cargo test（CWD=crates/net-import）下静默跳过——Stage 4 T2-T5 真实数据用例此前未随 cargo test 执行（历史数字来自直接运行测试 exe）；tests/common/mod.rs 双回退解析后 net-import 34 测试全绿（T2-T6 真实数据全程执行）；clippy --workspace --all-targets 零警告（清理 3 处既有警告：proptest_budget 未用 import、proptest_invariants 多余 mut、net-import 文档列表；sim-view demo 弃用 API 保留旧行为+allow+TODO） |
 
 
 

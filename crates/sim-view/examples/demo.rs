@@ -134,6 +134,9 @@ fn setup_tilemap(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
             tiles.push(tile);
         }
     }
+    // TODO(bevy_ecs_tilemap)：上游弃用 get_tilemap_center_transform，应迁移到
+    // TilemapAnchor::Center；迁移会改变拾取坐标基准，本示例暂保持旧行为（零警告豁免）。
+    #[allow(deprecated)]
     let transform = get_tilemap_center_transform(&map_size, &grid_size, &map_type, 0.0);
     commands.entity(tilemap_entity).insert((
         map_size,

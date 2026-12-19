@@ -2,12 +2,14 @@
 //! net-import → sim-network → sim-pathfinding 全链路
 //! 验收：同种子两跑摘要一致；路径结果可复现
 
+mod common;
+
 use net_import::{import_pbf, to_sim_edges};
 use sim_network::{Edge, Network};
 use sim_pathfinding::find_once;
 
 /// 从文件读 PBF（测试用小 fixture 或新加坡）
-fn load_pbf(path: &str) -> (Vec<u8>, i64, i64) {
+fn load_pbf(path: &std::path::Path) -> (Vec<u8>, i64, i64) {
     let data = std::fs::read(path).expect("PBF 文件读取");
     (data, 1290000000, 103800000000)
 }
@@ -33,12 +35,11 @@ fn t2_small_network_deterministic() {
 /// T2-2 真实 PBF 全链（若 fixture 存在）
 #[test]
 fn t2_real_pbf_full_chain() {
-    let fixture = "docs/benchmarks/fixtures/singapore-latest.osm.pbf";
-    if !std::path::Path::new(fixture).exists() {
-        eprintln!("跳过：fixture 不存在（{}）", fixture);
+    let Some(fixture) = common::fixture_pbf_path() else {
+        eprintln!("跳过：fixture 不存在");
         return;
-    }
-    let (pbf_data, origin_lat, origin_lon) = load_pbf(fixture);
+    };
+    let (pbf_data, origin_lat, origin_lon) = load_pbf(&fixture);
     let (network_data, meta) = import_pbf(&pbf_data, origin_lat, origin_lon).expect("导入");
 
     // 元数据验证
@@ -68,12 +69,11 @@ fn t2_real_pbf_full_chain() {
 /// T2-3 代价下限不变量在真实数据上成立
 #[test]
 fn t2_cost_lower_bound_on_real_data() {
-    let fixture = "docs/benchmarks/fixtures/singapore-latest.osm.pbf";
-    if !std::path::Path::new(fixture).exists() {
+    let Some(fixture) = common::fixture_pbf_path() else {
         eprintln!("跳过：fixture 不存在");
         return;
-    }
-    let (pbf_data, origin_lat, origin_lon) = load_pbf(fixture);
+    };
+    let (pbf_data, origin_lat, origin_lon) = load_pbf(&fixture);
     let (network_data, _meta) = import_pbf(&pbf_data, origin_lat, origin_lon).expect("导入");
 
     // 采样 1000 条边验证 cost ≥ 几何长度
@@ -91,12 +91,11 @@ fn t2_cost_lower_bound_on_real_data() {
 /// T2-4 真实路网确定性摘要（A* 结果 hash 稳定）
 #[test]
 fn t2_real_pbf_astar_digest_stable() {
-    let fixture = "docs/benchmarks/fixtures/singapore-latest.osm.pbf";
-    if !std::path::Path::new(fixture).exists() {
+    let Some(fixture) = common::fixture_pbf_path() else {
         eprintln!("跳过：fixture 不存在");
         return;
-    }
-    let (pbf_data, origin_lat, origin_lon) = load_pbf(fixture);
+    };
+    let (pbf_data, origin_lat, origin_lon) = load_pbf(&fixture);
     let (network_data, _meta) = import_pbf(&pbf_data, origin_lat, origin_lon).expect("导入");
     let sim_edges = to_sim_edges(&network_data);
     let net = Network::from_edges(sim_edges);

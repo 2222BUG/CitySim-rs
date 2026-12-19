@@ -1,6 +1,8 @@
 //! Stage 4 T4：黄金基准测试
 //! 验收：固定输入→固定摘要值（黄金 digest），回归不漂移
 
+mod common;
+
 use net_import::{import_pbf, to_sim_edges};
 use sim_network::{Edge, Network};
 use sim_pathfinding::{find_once, FindOutcome};
@@ -71,13 +73,11 @@ fn t4_golden_grid_digest() {
 /// 黄金 PBF fixture（若存在）→固定 digest
 #[test]
 fn t4_golden_real_pbf_digest() {
-    let fixture = "docs/benchmarks/fixtures/singapore-latest.osm.pbf";
-    if !std::path::Path::new(fixture).exists() {
+    let Some(pbf_data) = common::load_fixture_pbf() else {
         eprintln!("跳过：fixture 不存在");
         return;
-    }
-    let pbf_data = std::fs::read(fixture).expect("读 PBF");
-    let (network_data, meta) = import_pbf(&pbf_data, 1290000000, 103800000000).expect("导入");
+    };
+    let (network_data, _meta) = import_pbf(&pbf_data, 1290000000, 103800000000).expect("导入");
     let sim_edges = to_sim_edges(&network_data);
     let net = Network::from_edges(sim_edges);
     let coords: Vec<(i64, i64)> = network_data.nodes.iter().map(|n| (n.x_mm, n.y_mm)).collect();

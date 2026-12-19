@@ -131,7 +131,7 @@ pub struct ImportedEdge {
 }
 
 /// 转换结果
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkData {
     pub nodes: Vec<ImportedNode>,
     pub edges: Vec<ImportedEdge>,
@@ -141,6 +141,8 @@ pub struct NetworkData {
 #[derive(Debug, Clone)]
 pub struct AssetMetadata {
     pub input_sha256: String,
+    /// 转换输出 canonical 摘要（SHA-256，见 `network_digest`）
+    pub asset_sha256: String,
     pub converter_version: String,
     pub origin_lat_nano: i64,
     pub origin_lon_nano: i64,
@@ -341,23 +343,36 @@ impl Converter {
 
 // ─── 公共 API ───────────────────────────────────────────────────────
 
-/// 从 PBF 数据构建路网（离线工具入口）
+/// Phase 1 解析结果（OSM 中间态，含输入摘要）
 ///
-/// # 参数
-/// - `pbf_data`：PBF 文件内容
-/// - `origin_lat_nano`/`origin_lon_nano`：投影原点（nanodegree，fixture 钉死）
-///
-/// # 返回
-/// `(NetworkData, AssetMetadata)`
-pub fn import_pbf(
-    pbf_data: &[u8],
-    origin_lat_nano: i64,
-    origin_lon_nano: i64,
-) -> Result<(NetworkData, AssetMetadata), String> {
-    let mut conv = Converter::new();
-    let cos_lat0 = cos_lat0_micro(origin_lat_nano);
+/// 分相 API 的中间载体：`parse_pbf` 产出，`convert_parsed` 消费。
+/// 持有中间数据以便基准计量（解析/转换分相计时）。
+pub struct ParsedOsm {
+    conv: Converter,
+    input_sha256: String,
+}
 
-    // Phase 1+2：收集（仅 for_each，禁 par_map_reduce）
+impl ParsedOsm {
+    /// 收集到的 OSM 节点数（含未被 way 引用的）
+    pub fn osm_node_count(&self) -> usize {
+        self.conv.nodes.len()
+    }
+
+    /// 收集到的 OSM way 数
+    pub fn way_count(&self) -> usize {
+        self.conv.ways.len()
+    }
+
+    /// 输入 PBF 的 SHA-256（hex）
+    pub fn input_sha256(&self) -> &str {
+        &self.input_sha256
+    }
+}
+
+/// Phase 1：解析 PBF，收集节点/way（仅 for_each，禁 par_map_reduce）
+pub fn parse_pbf(pbf_data: &[u8]) -> Result<ParsedOsm, String> {
+    let mut conv = Converter::new();
+
     let reader = osmpbf::ElementReader::new(pbf_data);
     reader
         .for_each(|element| match element {
@@ -403,7 +418,21 @@ pub fn import_pbf(
         })
         .map_err(|e| format!("PBF parse error: {e}"))?;
 
-    // Phase 3：构建边
+    Ok(ParsedOsm {
+        conv,
+        input_sha256: compute_sha256_hex(pbf_data),
+    })
+}
+
+/// Phase 2+3：从解析结果构建路网 + 资产元数据
+pub fn convert_parsed(
+    parsed: &ParsedOsm,
+    origin_lat_nano: i64,
+    origin_lon_nano: i64,
+) -> (NetworkData, AssetMetadata) {
+    let conv = &parsed.conv;
+    let cos_lat0 = cos_lat0_micro(origin_lat_nano);
+
     let junctions = conv.detect_junctions();
     let network = conv.build_edges(&junctions, origin_lat_nano, origin_lon_nano, cos_lat0);
 
@@ -419,7 +448,8 @@ pub fn import_pbf(
         );
 
     let meta = AssetMetadata {
-        input_sha256: compute_sha256_hex(pbf_data),
+        input_sha256: parsed.input_sha256.clone(),
+        asset_sha256: network_digest(&network),
         converter_version: env!("CARGO_PKG_VERSION").to_string(),
         origin_lat_nano,
         origin_lon_nano,
@@ -432,7 +462,59 @@ pub fn import_pbf(
         toolchain: "rustc".to_string(), // 实际版本由构建环境注入
     };
 
-    Ok((network, meta))
+    (network, meta)
+}
+
+/// 从 PBF 数据构建路网（离线工具入口，parse + convert 融合）
+///
+/// # 参数
+/// - `pbf_data`：PBF 文件内容
+/// - `origin_lat_nano`/`origin_lon_nano`：投影原点（nanodegree，fixture 钉死）
+///
+/// # 返回
+/// `(NetworkData, AssetMetadata)`
+pub fn import_pbf(
+    pbf_data: &[u8],
+    origin_lat_nano: i64,
+    origin_lon_nano: i64,
+) -> Result<(NetworkData, AssetMetadata), String> {
+    let parsed = parse_pbf(pbf_data)?;
+    Ok(convert_parsed(&parsed, origin_lat_nano, origin_lon_nano))
+}
+
+/// 转换输出 canonical 摘要（asset_sha256）
+///
+/// 编码（canonical、小端、与实现细节无关）：
+/// - 域分隔前缀 `CitySim-net-import/asset/v1`
+/// - 节点数 u64，逐节点：id/x_mm/y_mm/osm_id 各 8 字节 LE（按 id 升序）
+/// - 边数 u64，逐边：id/from/to/length_mm/cost/osm_way_id 各 8 字节 LE +
+///   seg_idx 4 字节 LE + direction 1 字节 + road_class（u32 LE 长度前缀 UTF-8）
+///
+/// 摘要算法：SHA-256（hex）。
+pub fn network_digest(network: &NetworkData) -> String {
+    let mut buf: Vec<u8> = Vec::with_capacity(32 + network.nodes.len() * 32 + network.edges.len() * 64);
+    buf.extend_from_slice(b"CitySim-net-import/asset/v1");
+    buf.extend_from_slice(&(network.nodes.len() as u64).to_le_bytes());
+    for n in &network.nodes {
+        buf.extend_from_slice(&n.id.to_le_bytes());
+        buf.extend_from_slice(&n.x_mm.to_le_bytes());
+        buf.extend_from_slice(&n.y_mm.to_le_bytes());
+        buf.extend_from_slice(&n.osm_id.to_le_bytes());
+    }
+    buf.extend_from_slice(&(network.edges.len() as u64).to_le_bytes());
+    for e in &network.edges {
+        buf.extend_from_slice(&e.id.to_le_bytes());
+        buf.extend_from_slice(&e.from.to_le_bytes());
+        buf.extend_from_slice(&e.to.to_le_bytes());
+        buf.extend_from_slice(&e.length_mm.to_le_bytes());
+        buf.extend_from_slice(&e.cost.to_le_bytes());
+        buf.extend_from_slice(&e.osm_way_id.to_le_bytes());
+        buf.extend_from_slice(&e.seg_idx.to_le_bytes());
+        buf.extend_from_slice(&[e.direction]);
+        buf.extend_from_slice(&(e.road_class.len() as u32).to_le_bytes());
+        buf.extend_from_slice(e.road_class.as_bytes());
+    }
+    compute_sha256_hex(&buf)
 }
 
 /// SHA-256（sha2 crate），用于资产元数据 input_hash

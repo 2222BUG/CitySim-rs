@@ -164,7 +164,7 @@ CitySim-rs 需要导入真实城市路网数据（OpenStreetMap）。四家独�
 
 ## 当前状态
 
-**Proposed**（2026-12-19）→ **验证测试完成**（Stage 4 T0-T5，2026-12-19）
+**Proposed**（2026-12-19）→ **验证测试完成**（Stage 4 T0-T5，2026-12-19）→ **T6 基准报告完成**（2026-12-20）
 
 ### Stage 4 测试结果（2026-12-19）
 
@@ -176,8 +176,11 @@ CitySim-rs 需要导入真实城市路网数据（OpenStreetMap）。四家独�
 | **T3 集成** | 4/4 | ✅ | save/load 等价+多 tick digest+真实 PBF 端到端 |
 | **T4 黄金** | 4/4 | ✅ | 固定输入→固定 digest（回归不漂移） |
 | **T5 性能** | 4/4 | ✅ | 小网络 astar=2.5ms / 网格 astar=593µs |
+| **T6 基准** | 4/4 | ✅ | 黄金 asset_sha256+确定性/敏感性+分相等价+50 万节点级基准（2026-12-20） |
 
 **累计 24 测试全绿**，3 个 commit 已推送（62a9827/14312e7/f1b1fa1/89c89cf）。
+
+**2026-12-20 更新**：+T6 4/4，net-import 合计 **34 测试全绿**（`cargo test -p net-import`）；另修复 fixture 相对路径在 cargo test（CWD=crates/net-import）下静默跳过的问题——T2-T5 真实数据用例现已随 cargo test 全程执行（tests/common/mod.rs 双回退解析）。
 
 ### 黄金基准（回归锚点）
 
@@ -192,10 +195,20 @@ CitySim-rs 需要导入真实城市路网数据（OpenStreetMap）。四家独�
 | 网格 100×100 | 10K | 20K | astar 593µs |
 | **新加坡 PBF** | **287 万** | **651 万** | **import <2s**（debug） |
 
+### T6 基准（2026-12-20，详见 docs/benchmarks/net-import-t6-BENCHMARK.md）
+
+| 项 | 计量（release，单线程） |
+|---|---|
+| 解析 | osm 2,919,686 节点 / 501,586 way，1.483 s |
+| 转换 | net 2,868,151 节点 / 6,510,331 边，4.122 s（含 digest 0.644 s，净转换 3.478 s） |
+| 内存 | 保留态 625,934,045 B + 中间态估算 206,313,128 B ≈ 832 MB（OS 峰值工作集 ≈ 1.40 GiB） |
+| digest | asset_sha256=`52b7cc56e1a00a9416832e50b3302bafe63523bf9688ee07944effd658f9228d`（小网络黄金值 `e03d8685…bea8d` 钉扎） |
+
 ### 待决
 
-- [ ] T6：50 万节点级基准报告入 docs/benchmarks/
-- [ ] 真实城市 fixture（新加坡）入仓为 CI 测试资产
+- [x] T6：50 万节点级基准报告入 docs/benchmarks/（2026-12-20，net-import-t6-BENCHMARK.md）
+- [x] 真实城市 fixture（新加坡）入仓（docs/benchmarks/fixtures/singapore-latest.osm.pbf，测试已接入）
+- [ ] CI 矩阵接入 net-import 为测试资产（现 r0-unit/ec12-lint 均未含；需 fixture 测试时长预算，debug 全套 ≈ 11 min）
 - [ ] 与 sim-engine 主循环对接（R2 黄金基准）
 - [ ] 转换器 CLI 工具完善（当前仅 lib+测试）
 

@@ -1,6 +1,8 @@
 //! Stage 4 T3：主循环集成骨架
 //! 验收：启动→N tick→存档→恢复→继续→摘要一致（强读档等价）
 
+mod common;
+
 use net_import::{import_pbf, to_sim_edges};
 use sim_network::{Edge, Network};
 use sim_pathfinding::{find_once, FindOutcome};
@@ -32,7 +34,7 @@ fn t3_end_to_end_save_restore_equivalence() {
 
     // continue（run_tick 2）：从 1→3
     let out2 = find_once(&net, &coords, 1, 3, 100);
-    let (path2, cost2) = if let FindOutcome::Complete { path, cost, .. } = &out2 {
+    let (_path2, _cost2) = if let FindOutcome::Complete { path, cost, .. } = &out2 {
         (path.clone(), *cost)
     } else { unreachable!() };
 
@@ -55,7 +57,7 @@ fn t3_multi_tick_digest_stable() {
     let mut tick_hash = 0u64;
     for tick in 0..10 {
         let out = find_once(&net, &coords, 0, 15, 1000);
-        if let FindOutcome::Complete { path, cost, .. } = &out {
+        if let FindOutcome::Complete { cost, .. } = &out {
             tick_hash ^= (tick as u64) << 32 | *cost as u64;
             tick_hash = tick_hash.wrapping_mul(0x0000_0100_0000_01b3);
         }
@@ -64,7 +66,7 @@ fn t3_multi_tick_digest_stable() {
     let mut tick_hash2 = 0u64;
     for tick in 0..10 {
         let out = find_once(&net, &coords, 0, 15, 1000);
-        if let FindOutcome::Complete { path, cost, .. } = &out {
+        if let FindOutcome::Complete { cost, .. } = &out {
             tick_hash2 ^= (tick as u64) << 32 | *cost as u64;
             tick_hash2 = tick_hash2.wrapping_mul(0x0000_0100_0000_01b3);
         }
@@ -97,13 +99,11 @@ fn t3_savepoint_resume_equivalence() {
 /// T3-4 真实 PBF 端到端（fixture 存在时）
 #[test]
 fn t3_real_pbf_end_to_end() {
-    let fixture = "docs/benchmarks/fixtures/singapore-latest.osm.pbf";
-    if !std::path::Path::new(fixture).exists() {
+    let Some(pbf_data) = common::load_fixture_pbf() else {
         eprintln!("跳过：fixture 不存在");
         return;
-    }
-    let pbf_data = std::fs::read(fixture).expect("读 PBF");
-    let (network_data, meta) = import_pbf(&pbf_data, 1290000000, 103800000000).expect("导入");
+    };
+    let (network_data, _meta) = import_pbf(&pbf_data, 1290000000, 103800000000).expect("导入");
     let sim_edges = to_sim_edges(&network_data);
     let net = Network::from_edges(sim_edges);
     let coords: Vec<(i64, i64)> = network_data.nodes.iter().map(|n| (n.x_mm, n.y_mm)).collect();
@@ -112,7 +112,7 @@ fn t3_real_pbf_end_to_end() {
     let mut digest = 0xcbf2_9ce4_8422_2325u64;
     for _run in 0..5 {
         let out = find_once(&net, &coords, 0, 1000, 50_000);
-        if let FindOutcome::Complete { path, cost, .. } = &out {
+        if let FindOutcome::Complete { cost, .. } = &out {
             digest ^= *cost as u64;
             digest = digest.wrapping_mul(0x0000_0100_0000_01b3);
         }
@@ -123,7 +123,7 @@ fn t3_real_pbf_end_to_end() {
     let mut digest2 = 0xcbf2_9ce4_8422_2325u64;
     for _run in 0..5 {
         let out = find_once(&net, &coords, 0, 1000, 50_000);
-        if let FindOutcome::Complete { path, cost, .. } = &out {
+        if let FindOutcome::Complete { cost, .. } = &out {
             digest2 ^= *cost as u64;
             digest2 = digest2.wrapping_mul(0x0000_0100_0000_01b3);
         }

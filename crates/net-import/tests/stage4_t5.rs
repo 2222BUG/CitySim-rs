@@ -1,6 +1,8 @@
 //! Stage 4 T5：性能测试
 //! 验收：导入耗时/内存/图规模指标（基准记录，非硬门限）
 
+mod common;
+
 use net_import::{import_pbf, to_sim_edges};
 use sim_network::{Edge, Network};
 use sim_pathfinding::{find_once, FindOutcome};
@@ -37,20 +39,18 @@ fn t5_grid_perf() {
 /// T5-3 真实 PBF 导入性能（39MB）
 #[test]
 fn t5_real_pbf_perf() {
-    let fixture = "docs/benchmarks/fixtures/singapore-latest.osm.pbf";
-    if !std::path::Path::new(fixture).exists() {
+    let Some(pbf_data) = common::load_fixture_pbf() else {
         eprintln!("跳过：fixture 不存在");
         return;
-    }
-    let pbf_data = std::fs::read(fixture).expect("读 PBF");
+    };
     let start = Instant::now();
-    let (network_data, meta) = import_pbf(&pbf_data, 1290000000, 103800000000).expect("导入");
+    let (network_data, _meta) = import_pbf(&pbf_data, 1290000000, 103800000000).expect("导入");
     let import_time = start.elapsed();
 
     let start = Instant::now();
     let sim_edges = to_sim_edges(&network_data);
     let n_edges = sim_edges.len();
-    let net = Network::from_edges(sim_edges);
+    let _net = Network::from_edges(sim_edges);
     let build_time = start.elapsed();
 
     let n_nodes = network_data.nodes.len();
@@ -64,12 +64,10 @@ fn t5_real_pbf_perf() {
 /// T5-4 真实 PBF A* 性能
 #[test]
 fn t5_real_pbf_astar_perf() {
-    let fixture = "docs/benchmarks/fixtures/singapore-latest.osm.pbf";
-    if !std::path::Path::new(fixture).exists() {
+    let Some(pbf_data) = common::load_fixture_pbf() else {
         eprintln!("跳过：fixture 不存在");
         return;
-    }
-    let pbf_data = std::fs::read(fixture).expect("读 PBF");
+    };
     let (network_data, _meta) = import_pbf(&pbf_data, 1290000000, 103800000000).expect("导入");
     let sim_edges = to_sim_edges(&network_data);
     let net = Network::from_edges(sim_edges);

@@ -11,7 +11,7 @@ use sim_network::{Edge, Network, Op, StaleOutcome, Tx};
 fn small_net() -> Network {
     let mut edges = Vec::new();
     let mut id = 1u64;
-    let mut pair = |edges: &mut Vec<Edge>, id: &mut u64, a: u64, b: u64, geom: Vec<(i64, i64)>| {
+    let pair = |edges: &mut Vec<Edge>, id: &mut u64, a: u64, b: u64, geom: Vec<(i64, i64)>| {
         edges.push(Edge { id: *id, a, b, cost: 1000, geom: geom.clone() });
         *id += 1;
         edges.push(Edge { id: *id, a: b, b: a, cost: 1000, geom });

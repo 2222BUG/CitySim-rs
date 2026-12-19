@@ -5,7 +5,7 @@
 //!   （TickBudget 扣减依据=expanded，超预算是不可能的——ADR-NEW-24 条文 3 的机器可检形式）。
 use proptest::prelude::*;
 use sim_network::{Edge, Network};
-use sim_pathfinding::{find_once, FindOutcome};
+use sim_pathfinding::find_once;
 
 fn small_grid() -> (Network, Vec<(i64, i64)>) {
     let w = 4u64;
