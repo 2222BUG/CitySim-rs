@@ -1,0 +1,24 @@
+# net-import：OSM PBF → CitySim CSR 路网确定性转换器（非权威离线工具 crate）
+# ADR-NEW-27 决策 6：仅 osmpbf="=0.3.8"，不进权威依赖闭包。
+# 确定性红线：BTreeMap 全程 / 禁 HashMap 迭代 / 仅 for_each / OSM ID 升序 / 投影单一入口。
+[package]
+name = "net-import"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+rust-version = "1.88"
+description = "Deterministic OSM PBF → CitySim CSR network converter (non-authoritative offline tool)"
+
+[lib]
+name = "net_import"
+path = "src/lib.rs"
+
+[[bin]]
+name = "net-import"
+path = "src/main.rs"
+
+[dependencies]
+osmpbf = "=0.3.8"
+
+[lints.rust]
+unsafe_code = "forbid"

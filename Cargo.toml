@@ -29,7 +29,8 @@ members = [
     "crates/sim-parallel",
     "crates/sim-replay",
     "crates/sim-world",
-"crates/sim-engine",
+    "crates/sim-engine",
+    "crates/net-import",
 ]
 
 [workspace.package]
