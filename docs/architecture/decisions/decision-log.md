@@ -28,6 +28,7 @@
 | ADR-NEW-24 | 路网 CSR 与确定性 A* 细则（Stage 2A 实施前置定案） | Accepted（2026-11-19，附条件） | 有条件采纳（第二轮外部评审 8:0） | 条件绑定债务 #27（机制 B→A 切换阈值）、#28（事务重试 tx_id）、#29（全局每 tick 寻路配额）、#30（A* 细则补遗：h 一致性不变量/L=|V|×reopen/前驱裁决/CSR u32 边界）、#8（Edge 语义入数据字典）；QWEN4-MAX 两条代码缺陷已修复（2026-11-19，含 2 条回归测试）；条件截止点=Stage 2B（并发队列+R3/R4+让步强读档专项） |
 | ADR-NEW-25 | MFD 交通模型与验证方案 | Accepted（附条件）（2026-11-19）；2026-11-20 复判：转 C 不成立；**2026-11-22 决策6 裁决：②′ 修测一轮定生死（不核销不追认，原证据无效）** | 有条件采纳（决策2 投票 10/10）；决策6 11 票 | 模型形态按辨识二选一（平台型默认/三角条件启用）、拟合=最大割线+下降支 LSQ；权威性三层拆分；3a 独立参照、3c 生产代码路径=转 Verified 条件（未清不得开工）；**Set E 133‰ FAIL 经决策6 判为估计器口径缺陷产物（豆包反事实复算换估计目标→全 PASS），按 ②′ 修测后新 fixture 新确认轮，仍 FAIL 自动落 ①；MFD→降级用途仍冻结** |
 | ADR-NEW-26 | 需求压力降级信号通道（MFD→BudgetRegistry） | Proposed（2026-11-19） | 待评审 | demand_pressure_bp 确定性定点→note_demand_pressure；effective=max(工作量,需求)；需求单独触发封顶 L1（债务 #31 限制）；状态入档入摘要；耦合线程无关测试 3 路一致 |
+| ADR-NEW-27 | OSM 导入与确定性转换口径 | Proposed（2026-12-19） | 四家 AI 4:0 有条件采纳 | 坐标系=WGS84→ENU 毫米 i64（等距圆柱投影，原点 fixture 钉死）；代价=SimScalar Q32.32 通行时间 tick 数+代价下限不变量；ID 映射=OSM ID 排序秩+(way_id,段序号,方向)；确定性红线 7 条（仅 for_each/BTreeMap/禁 HashMap/OSM ID 升序）；资产元数据 8 字段（input_sha256/converter_version/asset_sha256 等）；依赖约束 osmpbf="=0.3.8" 仅非权威工具 crate；仅 PBF；验证 T1-T6 |
 
 ## 未登记决策债务登记（2026-11-18 设计审计入账）
 
@@ -642,9 +643,29 @@ MiniMax/豆包逐点复算与归档数值全部吻合（证据忠实性双确认
 | 2026-11-21 | 决策5（#31 复判，11 票）落盘 Y1–Y4：Y1 决策5 代码修复批（判定闸门/预选锁定/截断归因/摘要覆盖，359d2d8+c0f94ba）；Y2 Set E 确认轮（预注册 fixture 9a73ee0→取数 2/3：32×32 free 133‰ FAIL，back-half 同值）；Y3 裁决入账+#31"转 C 撤销、不核销"；Y4 issue #26 回贴（c9f115b→1d8b779） |
 | 2026-11-22 | **审计3（8 家 STAGE2B3）整改 P0+P1 落盘**：P0=TxRetryQueue 计数生命周期（7015fed）+②′ 判定路径双分支+结构化裁决（beaabcd）；**修复后复核仍 FAIL×3→#31 复裁定=维持核销转 C（终局确认，测量伪影假设被修复实测否定）**；P1=dep 门禁 fail-closed（15 权威+绕过向量+自测）/T1 attempts 跨 unblock 累计/F 三项降级+"6/6 原语级"口径/C-4/C-5 披露（fixture disclosure+k̄ 密度域实测表）；issue #26 回贴复核结论 |
 | 2026-11-22 | **审计3 整改 P2 落盘**：错误码单一真源（sim-error codes 补 NET-0001/AGT-0001/RPL-0001..0006，三 crate 调用点改引用，ReplayError 六变体分码）；canonical 字节级金标准（canonical_bytes_golden 手算期望字节 53B）；sim-parallel 键唯一断言（StableKey collision 确定性 panic）+提交键序列 1/2/8/16 全序断言；dep-verify 入 R0 测试矩阵；R2 启用评估=**暂不启用**（前置=模拟主循环集成+GlobalDigest oracle 黄金向量齐备，随集成阶段复评）；MANIFEST 对照随下轮审计材料打包附带 |
+| 2026-12-19 | **路网导入选型四家评审裁决落盘（ADR-NEW-27）**：四家独立 AI（DeepSeek-V3.2/MiMo/qwen4-max/MiniMax-M3.1-Flash）4:0 有条件采纳方案 D（osmpbf + 自建确定性 OSM→CSR 转换器）；osmnxr-core 仅限非权威离线分析层（2:2 取代码级证据方）；wayfarer 淘汰（MSRV 1.95 超线）；打分矩阵须修正（MiniMax 复算 D=4.55>E=4.45）；前置阻塞 V1=导入口径 ADR（坐标系/代价单位/量化规则/ID 映射）→ADR-NEW-27-OSM导入与确定性转换口径.md（Proposed）；事实勘误 12 项；VERDICT-NETIMPORT-4WAY.md 入仓 |
 | 2026-11-23 | **主循环集成 I1+I2**：integration-design.md tick 顺序契约先行；crates/sim-engine（权威）run_tick 八步+三确定性测试；发现并修复真 bug=due_commands 纯查询无应用游标致命令重复生效（applied_command_ids 去重）；注册 CI 双矩阵/authority list/dep fail-closed |
 
 
+
+## 路网导入选型四家评审裁决记录（ADR-NEW-27，2026-12-19）
+
+票面：方案评审.MD（471 行，四家完整裁决）+ CitySim-rs-路网导入选型-裁决-MiniMax-M3.1-Flash.md（124 行，MiniMax 单独深评）。归档 docs/architecture/review/archive/。评审文案：AI-REVIEW-BRIEF-NETIMPORT.md（8 方案对比+打分矩阵+Q1-Q8 裁决问题）。
+
+| # | 署名 | 裁决 | 关键要求/发现 |
+|---|---|---|---|
+| 1 | DeepSeek-V3.2 | 有条件采纳 | E 为主（osmnxr 可选增强）；自建确定性须补证据；osmnxr License=MIT、MSRV=1.81 |
+| 2 | MiMo（Xiaomi MiMo） | 有条件采纳 | E（osmnxr 核验 License/MSRV 后可用）；不通过回退 D |
+| 3 | qwen4-max | 有条件采纳 | D 核心；**否决 osmnxr 进权威**（f64/BinaryHeap/HashMap 三禁全中）；wayfarer MSRV 1.95 超线淘汰；osmpbf MSRV=1.88 |
+| 4 | MiniMax-M3.1-Flash | 有条件采纳 | D 主线；**否决 osmnxr 进权威**（重复建设）；打分不可复算（D=4.55>E=4.45）；转换器 800-1500 行；osmpbf MSRV=1.88 |
+
+**裁决**：4:0 有条件采纳方案 D（osmpbf + 自建确定性 OSM→CSR 转换器）。
+**osmnxr-core**：2:2 分歧，取代码级证据方——仅限非权威离线分析层，不进权威寻路。
+**wayfarer**：淘汰（MSRV 1.95 超线，2/4 实测）。
+**前置阻塞**：V1 导入口径 ADR（→ADR-NEW-27）+ V2 打分矩阵修正。
+**共识 8 条**：osmpbf 自建为核心/A 不采纳/仅 PBF/坐标系代价单位最高阻塞/确定性须代码+测试/真实城市 fixture/wayfarer 延后/确定性红线。
+**事实勘误 12 项**：osmpbf MSRV=1.88（非 1.70）/osmnxr 0.1.1 MSRV=1.81 License=MIT/wayfarer MSRV=1.95 License=Apache-2.0/osm2streets MSRV=1.66+4 git 依赖/rust-toolchain=1.100.0（1.89 是核对线）/转换器 800-1500 行。
+**验证条件**：V1-V10+T1-T6（详见 VERDICT-NETIMPORT-4WAY.md）。
 
 ## 关联
 
