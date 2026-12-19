@@ -22,5 +22,8 @@ osmpbf = "=0.3.8"
 sim-network = { path = "../sim-network" }
 sha2 = "0.10"
 
+[dev-dependencies]
+sim-pathfinding = { path = "../sim-pathfinding" }
+
 [lints.rust]
 unsafe_code = "forbid"

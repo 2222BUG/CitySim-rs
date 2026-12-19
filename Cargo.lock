@@ -4051,6 +4051,7 @@ dependencies = [
  "osmpbf",
  "sha2",
  "sim-network",
+ "sim-pathfinding",
 ]
 
 [[package]]
