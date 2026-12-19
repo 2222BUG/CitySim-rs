@@ -20,6 +20,7 @@ path = "src/main.rs"
 [dependencies]
 osmpbf = "=0.3.8"
 sim-network = { path = "../sim-network" }
+sha2 = "0.10"
 
 [lints.rust]
 unsafe_code = "forbid"

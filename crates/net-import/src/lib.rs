@@ -435,21 +435,13 @@ pub fn import_pbf(
     Ok((network, meta))
 }
 
-/// 简易 SHA-256（仅用于资产元数据，非密码学用途）
-/// 生产环境应使用 sha2 crate；此处避免额外依赖，用 FNV-1a 替代
+/// SHA-256（sha2 crate），用于资产元数据 input_hash
 fn compute_sha256_hex(data: &[u8]) -> String {
-    // 用 FNV-1a 128-bit 近似（生产环境须替换为 sha2）
-    let mut h1: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut h2: u64 = 0x8422_2325_cbf2_9ce4;
-    for (i, &byte) in data.iter().enumerate() {
-        h1 ^= u64::from(byte);
-        h1 = h1.wrapping_mul(0x0000_0100_0000_01b3);
-        if i % 8 == 7 {
-            h2 ^= h1;
-            h2 = h2.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-    format!("{h1:016x}{h2:016x}")
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(data);
+    let result = hasher.finalize();
+    format!("{:x}", result)
 }
 
 // ─── sim-network 对接 ─────────────────────────────────────────────

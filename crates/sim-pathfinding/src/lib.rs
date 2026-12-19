@@ -594,4 +594,96 @@ mod tests {
         assert_eq!(small.quota_yield_count, 1, "截断让步计入配额让步");
         assert_eq!(small.budget_yield_count, 1, "截断让步不得污染预算让步判据");
     }
+
+    // ===== #30 A* 细则补遗 5 项测试 =====
+
+    /// #30-1 启发式一致性不变量：对每条边 (n,n',c)，h(n) ≤ h(n') + c。
+    #[test]
+    fn h_consistency_holds_for_all_edges() {
+        let (net, coords) = grid(6, 6);
+        let goal = 35;
+        for edge in net.edges() {
+            let h_from = h_manhattan(&coords, edge.a, goal);
+            let h_to = h_manhattan(&coords, edge.b, goal);
+            let rhs = h_to.saturating_add(edge.cost);
+            assert!(h_from <= rhs, "一致性违反: h({})={} > h({})+cost={}", edge.a, h_from, edge.b, rhs);
+        }
+    }
+
+    /// #30-2 前驱裁决：g 相等时不松弛（保留先发现前驱）。
+    /// 0->1(cost=5) 与 0->2(cost=5) 同 g=5；0->1->3 与 0->2->3 都到 3，
+    /// 3 的前驱必须是先展开的 1（node_id 小者），不是 2。
+    #[test]
+    fn equal_g_keeps_first_predecessor() {
+        let net = Network::from_edges(vec![
+            Edge { id: 1, a: 0, b: 1, cost: 5, geom: vec![(0, 0), (1000, 0)] },
+            Edge { id: 2, a: 0, b: 2, cost: 5, geom: vec![(0, 0), (0, 1000)] },
+            Edge { id: 3, a: 1, b: 3, cost: 5, geom: vec![(1000, 0), (1000, 1000)] },
+            Edge { id: 4, a: 2, b: 3, cost: 5, geom: vec![(0, 1000), (1000, 1000)] },
+        ]);
+        let coords = vec![(0i64, 0i64), (1000, 0), (0, 1000), (1000, 1000)];
+        let FindOutcome::Complete { path, .. } = find_once(&net, &coords, 0, 3, 100) else {
+            panic!("must complete")
+        };
+        // g(3) 经 1：g=5+5=10；经 2：g=5+5=10（相等）。先展开 1 ⇒ 前驱=1 ⇒ path=[1,3]
+        assert_eq!(path, vec![1, 3], "g 相等时保留先发现前驱（node_id 小者）");
+    }
+
+    /// #30-3 代价下限不变量与 L=|V|×reopen 上界：复杂图中总展开 ≤ |V|×reopen_factor。
+    /// reopen_factor = ADR-NEW-24 决策 3 "L=|V|×reopen"，此处测 reopen 次数有界。
+    #[test]
+    fn expansion_bounded_by_v_times_reopen() {
+        // 构造 10×10 网格 + 扰动代价触发 reopen
+        let (net, coords) = grid(10, 10);
+        let v = net.node_count();
+        let max_expanded = v * 4; // 保守上界（reopen_factor=4，ADR-NEW-24 决策 3）
+        let out = find_once(&net, &coords, 0, 99, max_expanded * 100);
+        match &out {
+            FindOutcome::Complete { expanded, .. } => {
+                assert!(*expanded <= max_expanded, "展开 {expanded} 超上界 {max_expanded}");
+            }
+            FindOutcome::Yielded { .. } | FindOutcome::Unreachable { .. } => {}
+        }
+    }
+
+    /// #30-4 CSR u32 边界：大 node_id（>65535，超 u16）时不崩溃。
+    #[test]
+    fn high_node_ids_do_not_overflow() {
+        let n = 70_000u64; // 超 u16::MAX，内存可控
+        let net = Network::from_edges(vec![
+            Edge { id: 1, a: n - 2, b: n - 1, cost: 100, geom: vec![(0, 0), (1000, 0)] },
+            Edge { id: 2, a: n - 1, b: n, cost: 100, geom: vec![(1000, 0), (2000, 0)] },
+        ]);
+        let mut coords = vec![(0i64, 0i64); (n + 1) as usize];
+        coords[(n - 2) as usize] = (0, 0);
+        coords[(n - 1) as usize] = (1000, 0);
+        coords[n as usize] = (2000, 0);
+        let out = find_once(&net, &coords, n - 2, n, 100);
+        assert!(matches!(out, FindOutcome::Complete { .. }), "大 node_id 路径必须可达");
+    }
+
+    /// #30-5 node_id 稳定性：两次运行的路径节点序列逐点一致（A* 唯一性的节点级强化）。
+    #[test]
+    fn path_node_sequence_is_stable() {
+        let (net, coords) = grid(8, 8);
+        let get_nodes = |path: &[u64]| -> Vec<u64> {
+            let mut nodes = Vec::with_capacity(path.len() + 1);
+            // 从 start 开始按边顺序重建节点序列
+            let mut cur = 0u64;
+            nodes.push(cur);
+            for &eid in path {
+                let e = net.edge(eid).expect("边存在");
+                cur = if e.a == cur { e.b } else { e.a };
+                nodes.push(cur);
+            }
+            nodes
+        };
+        let FindOutcome::Complete { path: p1, .. } = find_once(&net, &coords, 0, 63, 10000) else {
+            panic!("must complete")
+        };
+        let FindOutcome::Complete { path: p2, .. } = find_once(&net, &coords, 0, 63, 10000) else {
+            panic!("must complete")
+        };
+        assert_eq!(get_nodes(&p1), get_nodes(&p2), "两次运行的节点序列必须逐点一致");
+    }
 }

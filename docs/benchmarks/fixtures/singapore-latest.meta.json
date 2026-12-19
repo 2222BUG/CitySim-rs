@@ -1,0 +1,20 @@
+{
+  "fixture": "singapore-latest.osm.pbf",
+  "source": "https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf",
+  "sha256": "F786A63899E8A2EDC3159C8BD452E688D490E92C2C7DAE4781E2D291437D8CD5",
+  "size_bytes": 39115146,
+  "origin_lat_nano": 1290000000,
+  "origin_lon_nano": 103800000000,
+  "converter_version": "0.1.0",
+  "imported_nodes": 2868151,
+  "imported_edges": 6510331,
+  "import_time_seconds_release": 3.69,
+  "bbox": {
+    "min_lat_nano": 907900700,
+    "min_lon_nano": 80624239500,
+    "max_lat_nano": 34970649700,
+    "max_lon_nano": 140668939800
+  },
+  "notes": "bbbike.org Singapore extract. bbox includes surrounding area data. Hash pins input for reproducibility (ADR-NEW-27 decision 5).",
+  "created": "2026-12-19"
+}
