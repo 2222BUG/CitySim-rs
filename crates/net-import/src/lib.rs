@@ -452,6 +452,39 @@ fn compute_sha256_hex(data: &[u8]) -> String {
     format!("{h1:016x}{h2:016x}")
 }
 
+// ─── sim-network 对接 ─────────────────────────────────────────────
+
+/// 将导入的路网数据转换为 sim_network::Edge 列表
+///
+/// 映射规则：
+/// - `ImportedEdge.id` → `Edge.id`
+/// - `ImportedEdge.from/to` → `Edge.a/b`
+/// - `ImportedEdge.cost`（SimScalar Q32.32 u64）→ `Edge.cost`（i64，饱和到 i64::MAX）
+/// - 几何：由节点坐标构建两点折线 `[(from_x, from_y), (to_x, to_y)]`
+pub fn to_sim_edges(network: &NetworkData) -> Vec<sim_network::Edge> {
+    let node_map: BTreeMap<u64, (i64, i64)> = network
+        .nodes
+        .iter()
+        .map(|n| (n.id, (n.x_mm, n.y_mm)))
+        .collect();
+
+    network
+        .edges
+        .iter()
+        .map(|e| {
+            let (from_x, from_y) = node_map.get(&e.from).copied().unwrap_or((0, 0));
+            let (to_x, to_y) = node_map.get(&e.to).copied().unwrap_or((0, 0));
+            sim_network::Edge {
+                id: e.id,
+                a: e.from,
+                b: e.to,
+                cost: e.cost.min(i64::MAX as u64) as i64,
+                geom: vec![(from_x, from_y), (to_x, to_y)],
+            }
+        })
+        .collect()
+}
+
 // ─── 测试 ───────────────────────────────────────────────────────────
 
 #[cfg(test)]

@@ -143,3 +143,45 @@ fn cos_lat0_precision() {
     let c39 = cos_lat0_micro(39_904_200_000);
     assert!((c39 - 767_118).abs() < 5, "cos(39.9°)={c39}");
 }
+
+/// sim-network 对接：ImportedEdge → sim_network::Edge → Network::from_edges()
+#[test]
+fn sim_network_roundtrip() {
+    use net_import::{to_sim_edges, ImportedEdge, ImportedNode, NetworkData};
+
+    let nodes = vec![
+        ImportedNode { id: 0, x_mm: 0, y_mm: 0, osm_id: 100 },
+        ImportedNode { id: 1, x_mm: 1000, y_mm: 0, osm_id: 200 },
+        ImportedNode { id: 2, x_mm: 2000, y_mm: 1000, osm_id: 300 },
+    ];
+
+    let edges = vec![
+        ImportedEdge {
+            id: 0, from: 0, to: 1, length_mm: 1000,
+            cost: 1000u64 << 32, road_class: "primary".into(),
+            osm_way_id: 1, seg_idx: 0, direction: 0,
+        },
+        ImportedEdge {
+            id: 1, from: 1, to: 2, length_mm: 1414,
+            cost: 1414u64 << 32, road_class: "primary".into(),
+            osm_way_id: 1, seg_idx: 1, direction: 0,
+        },
+    ];
+
+    let network = NetworkData { nodes, edges };
+    let sim_edges = to_sim_edges(&network);
+
+    assert_eq!(sim_edges.len(), 2);
+    assert_eq!(sim_edges[0].id, 0);
+    assert_eq!(sim_edges[0].a, 0);
+    assert_eq!(sim_edges[0].b, 1);
+    assert_eq!(sim_edges[0].geom.len(), 2);
+    assert_eq!(sim_edges[0].geom[0], (0, 0));
+    assert_eq!(sim_edges[0].geom[1], (1000, 0));
+
+    // 构建 sim_network::Network
+    let net = sim_network::Network::from_edges(sim_edges);
+    assert_eq!(net.node_count(), 3);
+    assert!(net.edge(0).is_some());
+    assert!(net.edge(1).is_some());
+}
