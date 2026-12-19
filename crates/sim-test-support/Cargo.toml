@@ -8,3 +8,12 @@ license = "MIT OR Apache-2.0"
 # 约束（EC-07）：测试支持模块本身不应成为核心运行时依赖。
 # 本 crate 仅允许以 dev-dependency 形式引入，不得进入权威模拟 crate 的 [dependencies]。
 [dependencies]
+
+[dev-dependencies]
+net-import = { path = "../net-import" }
+sim-network = { path = "../sim-network" }
+sim-save = { path = "../sim-save" }
+sim-digest = { path = "../sim-digest" }
+sim-economy = { path = "../sim-economy" }
+sim-replay = { path = "../sim-replay" }
+sim-agent = { path = "../sim-agent" }

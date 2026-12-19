@@ -5607,6 +5607,15 @@ dependencies = [
 [[package]]
 name = "sim-test-support"
 version = "0.0.1"
+dependencies = [
+ "net-import",
+ "sim-agent",
+ "sim-digest",
+ "sim-economy",
+ "sim-network",
+ "sim-replay",
+ "sim-save",
+]
 
 [[package]]
 name = "sim-traffic"
